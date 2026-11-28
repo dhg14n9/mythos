@@ -273,12 +273,14 @@ impl Search {
         let mut tt_depth = 0;
         let mut tt_bound = BoundType::Upper;
         let mut tt_eval = Score::NONE;
+        let mut tt_pv = PV;
         if let Some(hit) = tt_hit {
             tt_move = hit.mv;
             tt_score = Score::from_tt(hit.score, ply);
             tt_depth = hit.depth;
             tt_bound = hit.bound;
             tt_eval = hit.eval;
+            tt_pv = tt_pv || hit.pv; 
 
             let cut = match tt_bound {
                 BoundType::Exact => true,
@@ -372,7 +374,7 @@ impl Search {
         let bound = if best >= beta { BoundType::Lower } else { BoundType::Upper };
 
         if !self.stopped {
-            self.trans_table.store(board.hash(), Score::to_tt(best, ply), best_move, 0, bound, raw_eval);
+            self.trans_table.store(board.hash(), Score::to_tt(best, ply), best_move, 0, bound, raw_eval, tt_pv);
         }
 
         best
@@ -435,12 +437,14 @@ impl Search {
         let mut tt_depth = 0;
         let mut tt_bound = BoundType::Upper;
         let mut tt_eval = Score::NONE;
+        let mut tt_pv = PV;
         if let Some(hit) = tt_hit {
             tt_move = hit.mv;
             tt_score = Score::from_tt(hit.score, ply);
             tt_depth = hit.depth;
             tt_bound = hit.bound;
             tt_eval = hit.eval;
+            tt_pv = tt_pv || hit.pv; 
             if tt_depth >= depth && !PV && excluded_move.is_null() {
                 let cut = match tt_bound {
                     BoundType::Exact => true,
@@ -540,7 +544,7 @@ impl Search {
 
                 if self.stopped { return 0; }
                 if score >= pc_beta { 
-                    self.trans_table.store(board.hash(), Score::to_tt(score, ply), mv, pc_depth, BoundType::Lower, raw_eval);
+                    self.trans_table.store(board.hash(), Score::to_tt(score, ply), mv, pc_depth, BoundType::Lower, raw_eval, tt_pv);
 
                     return score;
                 }
@@ -814,7 +818,7 @@ impl Search {
         else                  { BoundType::Exact };
 
         if excluded_move.is_null() {
-            self.trans_table.store(board.hash(), Score::to_tt(best, ply), best_move, depth, bound, raw_eval);
+            self.trans_table.store(board.hash(), Score::to_tt(best, ply), best_move, depth, bound, raw_eval, tt_pv);
         }
 
         if Self::should_correction(in_check, excluded_move, best_move, bound, best, static_eval) {

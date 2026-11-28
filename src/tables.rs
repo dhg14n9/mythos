@@ -18,7 +18,8 @@ pub struct TTHit {
     pub mv: Move,
     pub depth: usize,
     pub bound: BoundType,
-    pub eval: i32
+    pub eval: i32, 
+    pub pv: bool,
 }
 
 #[derive(Default)]
@@ -52,8 +53,9 @@ pub struct TransTable {
 
 const AGE_SHIFT: u8 = 3;
 const BOUND_MASK: u8 = 3;
+const PV: u8 = 1 << 2; 
 
-// stored depth is offset by one so that 0 marks an empty entry.
+// stored depth is offset by one so that 0 marks an empty entry
 const DEPTH_OFFSET: usize = 1;
 
 const AGE_PEN: i32 = 4;
@@ -100,10 +102,11 @@ impl TransTable {
             1 => BoundType::Lower,
             _ => BoundType::Upper
         };
-        Some(TTHit { score, mv, depth, bound, eval })
+        let pv = (entry.flags.load(Relaxed) & PV) != 0; 
+        Some(TTHit { score, mv, depth, bound, eval, pv })
     }
 
-    pub fn store(&self, key: u64, score: i32, best: Move, depth: usize, bound_type: BoundType, eval: i32) {
+    pub fn store(&self, key: u64, score: i32, best: Move, depth: usize, bound_type: BoundType, eval: i32, pv: bool) {
         debug_assert!(score.abs() <= Score::NONE, "score {score} overflows the 16-bit field");
         debug_assert!(depth + DEPTH_OFFSET < 256, "depth {depth} overflows the 8-bit field");
 
@@ -132,7 +135,7 @@ impl TransTable {
         entry.score.store(score as i16, Relaxed);
         entry.eval.store(eval as i16, Relaxed);
         entry.depth.store((depth + DEPTH_OFFSET) as u8, Relaxed);
-        entry.flags.store((self.generation << AGE_SHIFT) | bound_type as u8, Relaxed);
+        entry.flags.store((self.generation << AGE_SHIFT) | ((pv as u8) << 2) | bound_type as u8, Relaxed);
     }
 
     pub fn clear(&self) {

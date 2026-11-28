@@ -21,13 +21,13 @@ fn store_probe_round_trip() {
     for &depth in &depths {
         for &score in &scores {
             for &mv in &moves {
-                for &bound in &bounds {
+                for (&bound, pv) in bounds.iter().flat_map(|b| [(b, false), (b, true)]) {
                     key = key
                         .wrapping_mul(6364136223846793005)
                         .wrapping_add(1442695040888963407);
 
                     let eval = -score;
-                    tt.store(key, score, mv, depth, bound, eval);
+                    tt.store(key, score, mv, depth, bound, eval, pv);
                     let hit = tt.probe(key).expect("an entry just stored must probe back");
 
                     assert_eq!(hit.score, score, "score, depth {depth}");
@@ -35,6 +35,7 @@ fn store_probe_round_trip() {
                     assert_eq!(hit.mv, mv, "move, score {score}");
                     assert_eq!(hit.depth, depth, "depth, score {score}");
                     assert_eq!(hit.bound, bound, "bound, score {score}");
+                    assert_eq!(hit.pv, pv, "pv, bound {bound:?}");
                 }
             }
         }
@@ -47,7 +48,7 @@ fn probe_rejects_wrong_key() {
     let tt = TransTable::new(1);
     let key = 0x0123_4567_89ab_cdefu64;
 
-    tt.store(key, 123, Move::from_raw(0x1234), 9, BoundType::Exact, 45);
+    tt.store(key, 123, Move::from_raw(0x1234), 9, BoundType::Exact, 45, false);
 
     assert!(tt.probe(key).is_some(), "the stored key must hit");
     assert!(tt.probe(key ^ 1).is_none(), "a neighbouring key must not");
@@ -65,7 +66,7 @@ fn hashfull_tracks_occupancy() {
         key = key
             .wrapping_mul(6364136223846793005)
             .wrapping_add(1442695040888963407);
-        tt.store(key, 0, Move::NULL, 1, BoundType::Exact, 0);
+        tt.store(key, 0, Move::NULL, 1, BoundType::Exact, 0, false);
     }
 
     // 200k spread-out stores into 98k entries leaves nearly all of them written.
@@ -91,14 +92,14 @@ fn same_key_keeps_deeper_entry() {
     let tt = TransTable::new(1);
     let key = 0x0123_4567_89ab_cdefu64;
 
-    tt.store(key, 50, Move::from_raw(0x1234), 12, BoundType::Lower, 30);
-    tt.store(key, -20, Move::from_raw(0x4321), 3, BoundType::Upper, -99);
+    tt.store(key, 50, Move::from_raw(0x1234), 12, BoundType::Lower, 30, false);
+    tt.store(key, -20, Move::from_raw(0x4321), 3, BoundType::Upper, -99, false);
 
     let hit = tt.probe(key).unwrap();
     assert_eq!((hit.score, hit.depth, hit.bound, hit.eval), (50, 12, BoundType::Lower, 30));
     assert_eq!(hit.mv, Move::from_raw(0x4321));
 
-    tt.store(key, 7, Move::NULL, 2, BoundType::Exact, Score::NONE);
+    tt.store(key, 7, Move::NULL, 2, BoundType::Exact, Score::NONE, false);
     let hit = tt.probe(key).unwrap();
     assert_eq!((hit.score, hit.depth, hit.bound, hit.eval), (7, 2, BoundType::Exact, Score::NONE));
     assert_eq!(hit.mv, Move::from_raw(0x4321), "a null move must not erase the stored one");
