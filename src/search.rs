@@ -684,7 +684,9 @@ impl Search {
                 );
             } else {
                 let r = if !ROOT && self.should_lmr(i, depth, mv, give_check, in_check, killers) {
-                    Self::lmr_reduction(depth, i, hist) + if cut_node { lmr_cut_node() } else { 0 }
+                    Self::lmr_reduction(depth, i, hist) 
+                    + if cut_node { lmr_cut_node() } else { 0 }
+                    - tt_pv as i32
                 } else { 0 };
                 let r = r.min(new_depth.saturating_sub(1) as i32).max(0);
                 let reduced_depth = new_depth - r as usize;
