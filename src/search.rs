@@ -189,6 +189,26 @@ impl TimeControl {
     }
 }
 
+const LN: [i32; 256] = {
+    let mut table = [0; 256];
+    let mut x = 1;
+    while x < 256 {
+        table[x] = (1024.0 * ln(x as f64) + 0.5) as i32;
+        x += 1;
+    }
+    table
+};
+
+const fn ln(x: f64) -> f64 {
+    let mut m = x;
+    let mut k = 0.0;
+    while m >= 2.0 { m /= 2.0; k += 1.0; }
+    let t = (m - 1.0) / (m + 1.0);
+    let (mut sum, mut pow, mut n) = (0.0, t, 1.0);
+    while n < 40.0 { sum += pow / n; pow *= t * t; n += 2.0; }
+    2.0 * sum + k * std::f64::consts::LN_2
+}
+
 pub struct Search {
     pub time_control: TimeControl,
     pub nodes: u64,
@@ -684,9 +704,7 @@ impl Search {
                 );
             } else {
                 let r = if !ROOT && self.should_lmr(i, depth, mv, give_check, in_check, killers) {
-                    Self::lmr_reduction(depth, i, hist) 
-                    + if cut_node { lmr_cut_node() } else { 0 }
-                    - tt_pv as i32
+                    Self::lmr_reduction(depth, i, hist, cut_node)
                 } else { 0 };
                 let r = r.min(new_depth.saturating_sub(1) as i32).max(0);
                 let reduced_depth = new_depth - r as usize;
@@ -1087,10 +1105,12 @@ impl Search {
     }
 
 
-    fn lmr_reduction(depth: usize, i: usize, hist: i32) -> i32 {
-        let base = (lmr_base() as f64 / 100.0)
-            + (depth as f64).ln() * (i as f64).ln() / (lmr_div() as f64 / 100.0);
-        (base - (hist as f64) / (lmr_hist_div() as f64)) as i32
+    fn lmr_reduction(depth: usize, i: usize, hist: i32, cut_node: bool) -> i32 {
+        let mut r = lmr_base();
+        r += ((LN[depth.min(255)] * LN[i]) >> 10) * lmr_mult() >> 10;
+        r -= hist * lmr_hist_mult() >> 10;
+        r += cut_node as i32 * lmr_cut_node();
+        r >> 10
     }
 
     fn nmp_reduction(depth: usize) -> usize {

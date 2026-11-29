@@ -41,8 +41,6 @@ pub struct Board {
     pub(super) minor_key: u64, 
     pub(super) major_key: u64, 
     pub(super) plies_from_null: u16,
-    // Distance to the previous occurrence of this position, negated if that occurrence
-    // was itself a repetition (so this one is a threefold); 0 if the position has not repeated.
     pub(super) repetition: i16,
 }
 

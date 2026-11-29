@@ -63,13 +63,12 @@ tunables! {
     nmp_depth_div         =        3,      2,      6,    0.5;
 
     // late move reductions
-    // lmr_base and lmr_div are scaled by 100
     lmr_min_moves         =        2,      2,      6,    0.5;
     lmr_min_depth         =        3,      2,      5,    0.5;
-    lmr_base              =      128,      0,    200,   10.0;
-    lmr_div               =      244,    100,    400,   15.0;
-    lmr_hist_div          =     6920,   2000,  20000,  900.0;
-    lmr_cut_node          =        2,      0,      3,    0.5;
+    lmr_base              =     1311,      0,   2560,   96.0; // x1024
+    lmr_mult              =      420,    200,    800,   30.0; // x1024
+    lmr_hist_mult         =      152,     40,    400,   14.0; // x1024
+    lmr_cut_node          =     2048,      0,   3584,  128.0; // x1024
 
     // late move pruning
     lmp_base              =        3,      1,      8,    0.5;
@@ -131,7 +130,6 @@ tunables! {
     tm_stab_min_depth      =       9,      4,     14,    0.5;
     tm_node_base           =     137,    100,    250,    7.0;
     tm_node_scale          =     140,     50,    300,   12.0;
-    // Eval trend: zero-sum weights over the last 6 scores (oldest first), a5 = -(a0+..+a4)
     tm_trend_a0            =     -62,   -150,    150,   10.0;
     tm_trend_a1            =     -83,   -150,    150,   10.0;
     tm_trend_a2            =     -31,   -150,    150,   10.0;
